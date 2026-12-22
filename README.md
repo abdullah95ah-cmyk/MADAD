@@ -80,4 +80,7 @@ No API key, GPU or Docker is needed. The first run needs internet to download Sp
 
 ## Credit
 
-The starter notebook and the synthetic data come from the workshop repository [almiyead-rgb/madad-ae306-data-engineering-labs](https://github.com/almiyead-rgb/madad-ae306-data-engineering-labs). The run results and the notes in this repository are from my own run.
+- **Teaching reference:** [SDAIA Academy AE-306, Modern Data Engineering](https://sdaiaacademy.github.io/ae-306/).
+- **Starter notebook and synthetic data:** the workshop repository [almiyead-rgb/madad-ae306-data-engineering-labs](https://github.com/almiyead-rgb/madad-ae306-data-engineering-labs), prepared by Meaad Al-Marri.
+
+This project is my implementation of the Madad workshop, which is based on the AE-306 reference. The code cells come from the starter notebook, and the results come from my own run.
