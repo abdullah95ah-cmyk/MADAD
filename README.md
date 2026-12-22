@@ -43,7 +43,7 @@ Tools: Google Colab (CPU), PySpark 4.0.1 and Delta Lake 4.0.0.
 
 ## How to run it from scratch
 
-1. Open [`AbdullahAlhassan_SDAIA_MADAD.ipynb`](AbdullahAlhassan_SDAIA_MADAD.ipynb) in Google Colab and pick a **CPU** runtime.
+1. Open [`notebooks/Madad.ipynb`](notebooks/Madad.ipynb) in Google Colab and pick a **CPU** runtime.
 2. Run the two **Setup** cells and wait for `Setup OK`.
 3. Run each day's section in order: Day 1, then Day 2, then Day 3.
 4. If the runtime restarts, run Setup and the earlier days again, because the tables are temporary.
@@ -58,7 +58,7 @@ No API key, GPU or Docker is needed. The first run needs internet to download Sp
 | 2 · Validate | Applied the data rules, sent bad records to quarantine with a reason, kept the exact resend out of Silver, and published Gold at 09:00 UTC. Then I tested a broken batch where O1 is delivered before it is shipped. | 12 = 9 valid events + 2 quarantined (A11 missing_key, A12 unknown_event_type) + 1 replay (A10). 5 Gold rows. The broken batch stopped with `delivery_before_shipment: O1`, Gold did not change, and after the fix only 10 November was rebuilt while 11 November stayed the same. |
 | 3 · Stream | Read two new files with Spark Structured Streaming, ran it again with the same checkpoint, updated Silver and Gold, and compared the result with a separate batch read. | 2 + 3 new arrivals, then **0** on the rerun. 17 arrivals = 12 unique events + 3 quarantined (A17 unknown_warehouse is the new one) + 2 replays (A10, A16). Still 5 Gold rows; only O5 changed, from 1 to 2 known events. Batch and streaming match, and so do bulk and single order. |
 
-**Where to see the evidence** (all in [`AbdullahAlhassan_SDAIA_MADAD.ipynb`](AbdullahAlhassan_SDAIA_MADAD.ipynb)):
+**Where to see the evidence** (all in [`notebooks/Madad.ipynb`](notebooks/Madad.ipynb)):
 
 - Day 1: the outputs of the two code cells under "Ingest a batch into Bronze", and my note "ETL vs ELT: what I saw".
 - Day 2: the outputs under "Validate, Silver and Gold". The last cell shows the expected failure and the recovery.
