@@ -1,86 +1,57 @@
 # Madad | Capstone Project
 
-My capstone project for the **Modern Data Engineering (Madad)** workshop, SDAIA Academy AE-306. I am a trainee, and this repository is where I record what I built and learned over the three days.
+Project for the Modern Data Engineering (Madad) workshop, 3 days, one notebook.
 
 ## The problem
 
-An order fulfilment team receives event records for its orders: CREATED, SHIPPED and DELIVERED. The records are not always clean:
+A team follows customer orders. The system sends records when an order is created, shipped or delivered. Some records come twice, some are missing data, and some arrive late.
 
-- the same event can arrive twice,
-- a record can be missing its event ID or have a type that is not allowed,
-- an event can happen before the decision time but arrive after it.
+The question is: at 09:00 UTC, what did we know about each order?
 
-The team wants to know: **at 09:00 UTC, what did we actually know about each order?**
+This helps the team that follows the orders, and the data team that needs to trace a wrong record back to its file.
 
-## Who benefits
+The project does not train a model or build an app. The data is not real, the notebook creates it.
 
-- **Fulfilment team:** a snapshot of what was known about each order at follow-up time.
-- **Data and quality team:** being able to trace any record back to the file it came from.
-- **Analytics and modelling team:** order features they can trust later on.
-
-## Scope
-
-I build a small Mini-Lakehouse: raw files go to **Bronze**, then **Silver**, then **Gold**.
-I do not train a model, build an interface or deploy anything to production. The data is synthetic and is created by the notebook itself.
-
-## Architecture
+## How the data moves
 
 ```
-initial.jsonl (batch, Day 1)    arrivals_01, arrivals_02 (stream, Day 3)
-      |                               |
-      +---------------+---------------+
-                      v
-Bronze (Delta)   what did we receive?       <- Day 1 / Day 3
-                      |
-                      v
-Silver (Delta)   which events can we trust? <- Day 2 / Day 3
-                      |                        (bad records -> quarantine, resends -> replay audit)
-                      v
-Gold (Delta)     what did we know at 09:00? <- Day 2 / Day 3
+JSON files -> Bronze -> Silver -> Gold
 ```
 
-Tools: Google Colab (CPU), PySpark 4.0.1 and Delta Lake 4.0.0.
+- **Bronze:** everything that arrived, not changed.
+- **Silver:** only correct events, each one once. Bad records go to quarantine and repeated ones go to the replay audit.
+- **Gold:** one row for each order at 09:00.
 
-## How to run it from scratch
+Tools: Google Colab, PySpark, Delta Lake.
 
-1. Open [`notebooks/Madad.ipynb`](notebooks/Madad.ipynb) in Google Colab and pick a **CPU** runtime.
-2. Run the two **Setup** cells and wait for `Setup OK`.
-3. Run each day's section in order: Day 1, then Day 2, then Day 3.
-4. If the runtime restarts, run Setup and the earlier days again, because the tables are temporary.
+## How to run it
 
-No API key, GPU or Docker is needed. The first run needs internet to download Spark and Delta.
+1. Open [notebooks/Madad.ipynb](notebooks/Madad.ipynb) in Google Colab with a CPU runtime.
+2. Run the two setup cells and wait for `Setup OK`.
+3. Run Day 1, then Day 2, then Day 3.
 
-## My results
+If Colab restarts, run everything again from the start.
 
-| Day | What I did | My result |
-| --- | --- | --- |
-| 1 · Land | Loaded `initial.jsonl` into Delta Bronze, keeping the original JSON text (`payload`) and the file name (`source_file`). Answered the same question with ETL and with ELT. | 12 arrivals in Bronze. Both ETL and ELT returned **O1, O2, O3**. |
-| 2 · Validate | Applied the data rules, sent bad records to quarantine with a reason, kept the exact resend out of Silver, and published Gold at 09:00 UTC. Then I tested a broken batch where O1 is delivered before it is shipped. | 12 = 9 valid events + 2 quarantined (A11 missing_key, A12 unknown_event_type) + 1 replay (A10). 5 Gold rows. The broken batch stopped with `delivery_before_shipment: O1`, Gold did not change, and after the fix only 10 November was rebuilt while 11 November stayed the same. |
-| 3 · Stream | Read two new files with Spark Structured Streaming, ran it again with the same checkpoint, updated Silver and Gold, and compared the result with a separate batch read. | 2 + 3 new arrivals, then **0** on the rerun. 17 arrivals = 12 unique events + 3 quarantined (A17 unknown_warehouse is the new one) + 2 replays (A10, A16). Still 5 Gold rows; only O5 changed, from 1 to 2 known events. Batch and streaming match, and so do bulk and single order. |
+## Results
 
-**Where to see the evidence** (all in [`notebooks/Madad.ipynb`](notebooks/Madad.ipynb)):
+| Day | Result |
+| --- | --- |
+| 1 | 12 records in Bronze. ETL and ELT both gave O1, O2 and O3. |
+| 2 | 12 = 9 good + 2 quarantined + 1 repeated. Gold has 5 rows. The wrong batch was stopped (`delivery_before_shipment: O1`) and Gold did not change. |
+| 3 | 2 + 3 new records, then 0 when run again. 17 = 12 good + 3 quarantined + 2 repeated. Gold still has 5 rows. Batch and streaming gave the same result. |
 
-- Day 1: the outputs of the two code cells under "Ingest a batch into Bronze", and my note "ETL vs ELT: what I saw".
-- Day 2: the outputs under "Validate, Silver and Gold". The last cell shows the expected failure and the recovery.
-- Day 3: the first cell shows the 0 new rows on the rerun, and the second prints my quality report.
-- Self-check: the last cell has the report, **65 / 65** automatic technical points. This is a self-check, not my final grade.
+The outputs are in the notebook under each day. The self-check report (65 / 65) is in the last cell. It is not the final grade.
 
-**The 09:00 rule:** an event counts in the snapshot only if both its event time and its arrival time are strictly before 09:00. In my run, O3's shipment E06 arrived at exactly 09:00, so it was left out and O3 shows only 1 known event.
-
-**Why A16 is not a second event:** A16 came in a new file, so Bronze kept it. But it repeats E04 with the same business fields, so Silver kept one E04 and A16 went to the replay audit.
-
-**Why E15 is not in the 09:00 snapshot:** the O2 delivery happened at 08:55 but arrived at 10:05. It is a valid event, so it is in Silver, but at 09:00 nobody knew about it yet.
+- **A16** repeats E04, so it is kept in Bronze but not counted again in Silver.
+- **E15** happened at 08:55 but arrived at 10:05, so it is in Silver but not in the 09:00 rows.
 
 ## Limits
 
-- This is a small training example with synthetic data, not a production system.
-- The Day 1 comparison shows that ETL and ELT run in a different order. It does not measure speed.
-- The stream reads local files that I add in the notebook. It is not a live service like Kafka.
-- The tables and the checkpoint are temporary. They are lost when the Colab runtime resets, so everything has to be run again from Setup.
+- Small practice data, not a real system.
+- The streaming reads files inside Colab, it is not live.
+- The tables are deleted when Colab restarts.
 
 ## Credit
 
-- **Teaching reference:** [SDAIA Academy AE-306, Modern Data Engineering](https://sdaiaacademy.github.io/ae-306/).
-- **Starter notebook and synthetic data:** the workshop repository [almiyead-rgb/madad-ae306-data-engineering-labs](https://github.com/almiyead-rgb/madad-ae306-data-engineering-labs), prepared by Meaad Al-Marri.
-
-This project is my implementation of the Madad workshop, which is based on the AE-306 reference. The code cells come from the starter notebook, and the results come from my own run.
+- Reference: [SDAIA Academy AE-306](https://sdaiaacademy.github.io/ae-306/)
+- The starter notebook, code and data are from the [Madad workshop repository](https://github.com/almiyead-rgb/madad-ae306-data-engineering-labs) by Meaad Al-Marri.
